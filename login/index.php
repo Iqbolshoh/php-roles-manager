@@ -1,98 +1,34 @@
 <?php
-session_start();
-
-if (isset($_SESSION['loggedin']) && $_SESSION['loggedin'] === true && isset($_SESSION['role'])) {
-
-    if ($_SESSION['role'] == 'admin') {
-        header("Location: ../admin/");
-        exit;
-    } else {
-        header("Location: ../");
-        exit;
-    }
-}
-
 include '../config.php';
 $query = new Database();
 
-if (isset($_COOKIE['username']) && isset($_COOKIE['session_token'])) {
+$query->redirectIfLoggedIn('../');
 
-    if (session_id() !== $_COOKIE['session_token']) {
-        session_write_close();
-        session_id($_COOKIE['session_token']);
-        session_start();
-    }
+$flash = null;
+$username = '';
 
-    $result = $query->select('users', 'id, role', "username = ?", [$_COOKIE['username']], 's');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = strtolower($query->validate($_POST['username'] ?? ''));
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
-    if (!empty($result)) {
-        $user = $result[0];
-
-        $_SESSION['loggedin'] = true;
-        $_SESSION['username'] = $_COOKIE['username'];
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['role'] = $user['role'];
-
-        if ($user['role'] == 'admin') {
-            header("Location: ../admin/");
-            exit;
-        } else {
-            header("Location: ../");
-            exit;
-        }
-    }
-}
-
-if (isset($_POST['submit'])) {
-    $username = strtolower($_POST['username']);
-    $password = $query->hashPassword($_POST['password']);
-    $result = $query->select('users', '*', "username = ? AND password = ?", [$username, $password], 'ss');
-
-    if (!empty($result)) {
-        $user = $result[0];
-
-        $_SESSION['loggedin'] = true;
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['role'] = $user['role'];
-
-        setcookie('username', $username, time() + (86400 * 30), "/", "", true, true);
-        setcookie('session_token', session_id(), time() + (86400 * 30), "/", "", true, true);
-
-        $redirectPath = '../';
-        if ($user['role'] == 'admin') {
-            $redirectPath = '../admin/';
-        }
-        ?>
-
-        <script>
-            window.onload = function () {
-                Swal.fire({
-                    position: 'top-end',
-                    icon: 'success',
-                    title: 'Login successful',
-                    showConfirmButton: false,
-                    timer: 1500
-                }).then(() => {
-                    window.location.href = '<?= $redirectPath; ?>';
-                });
-            };
-        </script>
-        <?php
+    if (!csrf_valid()) {
+        http_response_code(419);
+        $flash = ['icon' => 'error', 'title' => 'Session expired', 'text' => 'Please try again.'];
     } else {
-        ?>
-        <script>
-            window.onload = function () {
-                Swal.fire({
-                    position: 'top-end',
-                    icon: 'error',
-                    title: 'Incorrect information',
-                    text: 'Login or password is incorrect',
-                    showConfirmButton: true
-                });
-            };
-        </script>
-        <?php
+        $rows = $username !== '' ? $query->select('users', 'id, username, password, role', 'username = ?', [$username], 's') : [];
+        $user = $rows[0] ?? null;
+
+        if ($user && $query->verifyPassword($user, $password)) {
+            $query->login($user);
+            $flash = [
+                'icon' => 'success',
+                'title' => 'Login successful',
+                'redirect' => '../' . home_path($user['role']),
+            ];
+        } else {
+            http_response_code(401);
+            $flash = ['icon' => 'error', 'title' => 'Incorrect information', 'text' => 'Login or password is incorrect'];
+        }
     }
 }
 ?>
@@ -107,6 +43,7 @@ if (isset($_POST['submit'])) {
     <title>Login</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="../src/css/login_signup.css">
+    <link rel="stylesheet" href="../src/css/sweetalert2.css">
 </head>
 
 <body>
@@ -116,21 +53,24 @@ if (isset($_POST['submit'])) {
         <h1>Login</h1>
 
         <form method="post" action="">
+            <?= csrf_field() ?>
             <div class="form-group">
                 <label for="username">Username</label>
-                <input type="text" id="username" name="username" required maxlength="30">
+                <input type="text" id="username" name="username" required maxlength="30" autocomplete="username"
+                    value="<?= e($username) ?>">
                 <small id="username-error" style="color: red;"></small>
             </div>
             <div class="form-group">
                 <label for="password">Password</label>
                 <div class="password-container">
-                    <input type="password" id="password" name="password" required maxlength="255">
-                    <button type="button" id="toggle-password" class="password-toggle"><i
+                    <input type="password" id="password" name="password" required maxlength="255"
+                        autocomplete="current-password">
+                    <button type="button" id="toggle-password" class="password-toggle" aria-label="Show password"><i
                             class="fas fa-eye"></i></button>
                 </div>
             </div>
             <div class="form-group">
-                <button type="submit" name="submit" id="submit" disabled>Login</button>
+                <button type="submit" name="submit" id="submit">Login</button>
             </div>
         </form>
 
@@ -149,7 +89,7 @@ if (isset($_POST['submit'])) {
         function validateForm() {
             const username = usernameField.value;
             const usernamePattern = /^[a-zA-Z0-9_]+$/;
-            if (!usernamePattern.test(username)) {
+            if (username !== '' && !usernamePattern.test(username)) {
                 usernameError.textContent = "Username can only contain letters, numbers, and underscores!";
                 submitButton.disabled = true;
             } else {
@@ -159,6 +99,8 @@ if (isset($_POST['submit'])) {
         }
 
         usernameField.addEventListener('input', validateForm);
+        usernameField.addEventListener('change', validateForm);
+        validateForm();
 
         document.getElementById('toggle-password').addEventListener('click', function () {
             const passwordField = document.getElementById('password');
@@ -175,6 +117,23 @@ if (isset($_POST['submit'])) {
             }
         });
     </script>
+    <?php if ($flash): ?>
+        <script>
+            (function (flash) {
+                Swal.fire({
+                    position: 'top-end',
+                    heightAuto: false,
+                    icon: flash.icon,
+                    title: flash.title,
+                    text: flash.text || '',
+                    showConfirmButton: !flash.redirect,
+                    timer: flash.redirect ? 1500 : undefined
+                }).then(() => {
+                    if (flash.redirect) window.location.href = flash.redirect;
+                });
+            })(<?= json_encode($flash, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>);
+        </script>
+    <?php endif; ?>
 
 </body>
 

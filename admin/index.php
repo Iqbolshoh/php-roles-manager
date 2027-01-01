@@ -1,20 +1,10 @@
 <?php
-
-session_start();
-
-if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] !== true) {
-    header("Location: ../login/");
-    exit;
-}
-
-if (isset($_SESSION['role']) && $_SESSION['role'] != 'admin') {
-    header("Location: ../login/");
-    exit;
-}
-
 include '../config.php';
 $query = new Database();
 
+$user = $query->requireRole('admin', '../');
+
+header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 ?>
 
 <!DOCTYPE html>
@@ -49,8 +39,16 @@ $query = new Database();
             color: #333;
         }
 
+        .role {
+            color: #555;
+            margin: 0;
+        }
+
         .logout {
             display: inline-block;
+            border: none;
+            font-size: 16px;
+            cursor: pointer;
             margin-top: 20px;
             padding: 10px 20px;
             color: #fff;
@@ -69,8 +67,12 @@ $query = new Database();
 <body>
 
     <div class="container">
-        <?php echo "<h1>Hello, {$_SESSION['role']}!</h1>"; ?>
-        <a href="../logout/" class="logout">Logout</a>
+        <h1>Hello, <?= e($user['first_name']) ?>!</h1>
+        <p class="role">Role: <strong><?= e($user['role']) ?></strong></p>
+        <form method="post" action="../logout/">
+            <?= csrf_field() ?>
+            <button type="submit" class="logout">Logout</button>
+        </form>
     </div>
 
 </body>
