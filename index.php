@@ -14,7 +14,7 @@ header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/x-icon" href="./favicon.ico">
-    <title>Welcome user</title>
+    <title>Welcome user · PHP Roles Manager</title>
     <style>
         body {
             display: flex;
