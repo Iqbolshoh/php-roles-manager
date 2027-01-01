@@ -59,6 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($userId) {
             $query->login(['id' => $userId, 'username' => $data['username'], 'role' => $data['role']]);
+            // Clear the form: re-checking the just-registered values would show "exists".
+            $old = array_fill_keys(array_keys($old), '');
             $flash = [
                 'icon' => 'success',
                 'title' => 'Registration successful',
