@@ -1,4 +1,4 @@
-CREATE DATABASE IF NOT EXISTS roles;
+CREATE DATABASE IF NOT EXISTS roles CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE roles;
 
@@ -13,15 +13,28 @@ CREATE TABLE IF NOT EXISTS users (
     profile_picture VARCHAR(255) DEFAULT 'default.png',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+) DEFAULT CHARSET = utf8mb4;
 
--- ==============================  
--- 📥 DATA INSERTION (COMPLETE)  
--- ==============================  
--- DEFAULT PASSWORD: "IQBOLSHOH" (HASHED FOR SECURITY)  
--- ==============================  
+-- Remember-me tokens: the cookie holds "selector:validator", only the SHA-256 of the validator is stored.
+CREATE TABLE IF NOT EXISTS remember_tokens (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    selector CHAR(24) NOT NULL UNIQUE,
+    token_hash CHAR(64) NOT NULL,
+    user_id INT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) DEFAULT CHARSET = utf8mb4;
 
-INSERT INTO
+-- ==============================
+-- DEMO ACCOUNTS
+-- ==============================
+-- Demo password for both accounts: "IQBOLSHOH" (bcrypt hash).
+-- Change it or delete these rows before putting the app online.
+-- INSERT IGNORE keeps existing rows when the file is imported again.
+-- ==============================
+
+INSERT IGNORE INTO
     users (
         first_name,
         last_name,
@@ -36,7 +49,7 @@ VALUES
         'Ilhomjonov',
         'iilhomjonov777@gmail.com',
         'iqbolshoh',
-        '52be5ff91284c65bac56f280df55f797a5c505f7ef66317ff358e34791507027',
+        '$2y$12$1INSwJ5HApp1JEBQdcaTBejbcHTF.E4e3VNGpbmfd9j.peQ.eQQH.',
         'admin'
     ),
     (
@@ -44,6 +57,6 @@ VALUES
         'user',
         'user@gmail.com',
         'user',
-        '52be5ff91284c65bac56f280df55f797a5c505f7ef66317ff358e34791507027',
+        '$2y$12$1INSwJ5HApp1JEBQdcaTBejbcHTF.E4e3VNGpbmfd9j.peQ.eQQH.',
         'user'
-    )
+    );
